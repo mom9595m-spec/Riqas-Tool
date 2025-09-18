@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RIQAS Predictive Simulator - Absolute Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-primary: #f1f5f9; --bg-secondary: #ffffff; --bg-tertiary: #f8fafc;
+            --text-primary: #0f172a; --text-secondary: #64748b; --text-accent: #4f46e5;
+            --border-color: #e2e8f0; --shadow-color: rgba(0,0,0,0.05);
+            --font-ar: 'Tajawal', sans-serif; --font-en: 'Inter', sans-serif;
+        }
+        html.dark {
+            --bg-primary: #020617; --bg-secondary: #0f172a; --bg-tertiary: #1e293b;
+            --text-primary: #e2e8f0; --text-secondary: #94a3b8; --text-accent: #818cf8;
+            --border-color: #334155; --shadow-color: rgba(0,0,0,0.2);
+        }
+        body { background-color: var(--bg-primary); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+        .sidebar { background-color: var(--bg-secondary); border-color: var(--border-color); transition: right 0.3s ease, left 0.3s ease; }
+        .main-content { transition: margin-right 0.3s ease, margin-left 0.3s ease; }
+        .nav-link.active { background-color: #eef2ff; color: #4f46e5; }
+        html.dark .nav-link.active { background-color: rgba(129, 140, 248, 0.1); color: var(--text-accent); }
+        .analyte-card { background-color: var(--bg-secondary); box-shadow: 0 4px 6px -1px var(--shadow-color); border: 1px solid var(--border-color); transition: all 0.2s ease-in-out; }
+        .analyte-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px var(--shadow-color); }
+        .status-badge { font-size: 0.8rem; padding: 4px 10px; border-radius: 9999px; font-weight: 700; }
+        .status-good { background-color: #10b981; color: white; } .status-action { background-color: #f59e0b; color: white; } .status-unacceptable { background-color: #ef4444; color: white; }
+        input[type="range"]::-webkit-slider-thumb { background: var(--text-accent); -webkit-appearance: none; appearance: none; width: 22px; height: 22px; cursor: pointer; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+        select { background-color: var(--bg-secondary); color: var(--text-primary); border-color: var(--border-color); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748b'%3E%3Cpath fill-rule='evenodd' d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z' clip-rule='evenodd' /%3E%3C/svg%3E"); -webkit-appearance: none; -moz-appearance: none; appearance: none; background-repeat: no-repeat; background-size: 1.5em 1.5em; }
+        html[dir="rtl"] select { background-position: left 0.5rem center; padding-left: 2.5rem; padding-right: 0.75rem; }
+        html[dir="ltr"] select { background-position: right 0.5rem center; padding-right: 2.5rem; padding-left: 0.75rem; }
+        html.dark select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%238b949e'%3E%3Cpath fill-rule='evenodd' d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z' clip-rule='evenodd' /%3E%3C/svg%3E"); }
+        .modal-backdrop { background-color: rgba(0,0,0,0.5); }
+        .modal-content { background-color: var(--bg-secondary); }
+        .theme-switch { background-color: var(--bg-tertiary); }
+    </style>
+</head>
+<body>
+
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar w-72 h-full fixed flex flex-col">
+            <div class="px-6 py-5 border-b border-[var(--border-color)] flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-extrabold text-[var(--text-accent)]">RIQAS<span class="text-[var(--text-secondary)]">.sim</span></h1>
+                    <p class="text-sm text-[var(--text-secondary)]" data-i18n="app_subtitle"></p>
+                </div>
+                <div class="flex items-center space-x-2 rtl:space-x-reverse">
+                    <button id="theme-toggle-btn" class="theme-switch p-2 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-primary)]">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                    <button id="lang-toggle-btn" class="theme-switch p-2 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-primary)] font-bold">EN</button>
+                </div>
+            </div>
+            <nav id="department-nav" class="flex-1 p-4 space-y-2 overflow-y-auto"></nav>
+            <div class="p-4 border-t border-[var(--border-color)] print-hide space-y-3">
+                 <button id="manage-tests-btn" class="w-full bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 p-3 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-600 shadow transition-all duration-200 flex items-center justify-center text-md">
+                    <i class="fas fa-tasks icon-margin"></i> <span data-i18n="manage_tests"></span>
+                </button>
+                <div class="flex space-x-2 rtl:space-x-reverse">
+                    <button id="export-pdf" class="w-1/2 bg-red-500 text-white p-3 rounded-lg hover:bg-red-600 shadow transition-all duration-200 flex items-center justify-center text-lg">
+                        <i class="fas fa-file-pdf icon-margin"></i> <span data-i18n="export_pdf"></span>
+                    </button>
+                    <button id="export-html" class="w-1/2 bg-blue-500 text-white p-3 rounded-lg hover:bg-blue-600 shadow transition-all duration-200 flex items-center justify-center text-lg">
+                        <i class="fas fa-file-code icon-margin"></i> <span data-i18n="export_html"></span>
+                    </button>
+                 </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main id="main-content" class="flex-1 overflow-y-auto">
+            <div class="p-8">
+                <header class="flex flex-wrap justify-between items-center mb-6 gap-4">
+                    <div>
+                        <h2 id="department-title" class="text-4xl font-extrabold"></h2>
+                        <p class="text-lg text-[var(--text-secondary)]" data-i18n="page_subtitle"></p>
+                    </div>
+                    <div class="w-full sm:w-1/2 lg:w-1/3">
+                        <label for="method-selector" class="block text-sm font-medium mb-1" data-i18n="peer_group_label"></label>
+                        <select id="method-selector" class="w-full p-3 border rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500"></select>
+                    </div>
+                </header>
+                
+                <div id="kpi-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"></div>
+                <div id="analytes-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-6 mb-8"></div>
+                <section id="charts-container" class="space-y-8"></section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Test Management Modal -->
+    <div id="test-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop">
+        <div class="modal-content w-11/12 max-w-lg p-6 rounded-lg shadow-xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-2xl font-bold" data-i18n="manage_tests_title"></h3>
+                <button id="close-modal-btn" class="text-2xl text-[var(--text-secondary)] hover:text-[var(--text-primary)]">&times;</button>
+            </div>
+            <div class="border-b border-[var(--border-color)] pb-3 mb-3 flex space-x-2 rtl:space-x-reverse">
+                <button id="select-all-btn" class="px-3 py-1 text-sm border border-[var(--border-color)] rounded-md hover:bg-[var(--bg-tertiary)]" data-i18n="select_all"></button>
+                <button id="deselect-all-btn" class="px-3 py-1 text-sm border border-[var(--border-color)] rounded-md hover:bg-[var(--bg-tertiary)]" data-i18n="deselect_all"></button>
+            </div>
+            <div id="test-checklist" class="max-h-80 overflow-y-auto space-y-2 border border-[var(--border-color)] p-4 rounded-md"></div>
+            <div class="mt-6 flex justify-end space-x-3 rtl:space-x-reverse">
+                <button id="cancel-modal-btn" class="px-4 py-2 rounded-md bg-slate-200 text-slate-800 dark:bg-slate-600 dark:text-slate-200" data-i18n="cancel"></button>
+                <button id="save-modal-btn" class="px-4 py-2 rounded-md bg-[var(--text-accent)] text-white" data-i18n="save_changes"></button>
+            </div>
+        </div>
+    </div>
+    
+    <script type="module">
+    // --- START: THE ABSOLUTE RIQAS DATABASE (MASSIVELY EXPANDED FINAL EDITION) ---
+    const riqasDatabase = {
+        chemistry: {
+            title: {en: "Clinical Chemistry", ar: "الكيمياء السريرية"}, icon: 'fa-flask-vial',
+            analytes: [
+                { id: 'albumin', name: 'Albumin', unit: 'g/l', tdp: 10.0, methods: [ {id: 'all', name: 'All Methods', mean: 29.79, sdpa: 1.64, n: 6000}, {id: 'bcg', name: 'BCG', mean: 29.80, sdpa: 1.60, n: 5500}, {id: 'bcp', name: 'BCP', mean: 29.75, sdpa: 1.70, n: 500} ]},
+                { id: 'alk_phos', name: 'Alkaline Phosphatase', unit: 'U/l', tdp: 12.0, methods: [ {id: 'all', name: 'All Methods', mean: 294.62, sdpa: 29.38, n: 7200}, {id: 'ifcc_37', name: 'IFCC 37°C', mean: 295.1, sdpa: 29.0, n: 6800} ]},
+                { id: 'alt', name: 'ALT', unit: 'U/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 144.40, sdpa: 11.85, n: 7500}, {id: 'ifcc_37_p5p', name: 'IFCC 37°C with P-5-P', mean: 144.0, sdpa: 11.5, n: 7000} ]},
+                { id: 'amylase', name: 'Amylase', unit: 'U/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 258.35, sdpa: 22.15, n: 6500} ]},
+                { id: 'ast', name: 'AST', unit: 'U/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 141.02, sdpa: 13.18, n: 7500}, {id: 'ifcc_37_p5p', name: 'IFCC 37°C with P-5-P', mean: 140.8, sdpa: 13.0, n: 7100} ]},
+                { id: 'bili_direct', name: 'Bilirubin, Direct', unit: 'µmol/l', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 35.58, sdpa: 4.80, n: 5000} ]},
+                { id: 'bili_total', name: 'Bilirubin, Total', unit: 'µmol/l', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 76.24, sdpa: 6.38, n: 7300} ]},
+                { id: 'calcium', name: 'Calcium', unit: 'mmol/l', tdp: 8.0, methods: [ {id: 'all', name: 'All Methods', mean: 3.05, sdpa: 0.145, n: 8000} ]},
+                { id: 'chloride', name: 'Chloride', unit: 'mmol/l', tdp: 5.0, methods: [
+                    { id: 'all', name: 'All Methods', mean: 92.746, sdpa: 2.42, n: 4804 }, { id: 'ise_direct', name: 'ISE direct', mean: 94.410, sdpa: 2.50, n: 1199 }, { id: 'ise_indirect', name: 'ISE indirect', mean: 91.850, sdpa: 2.35, n: 3000 },
+                    { id: 'roche_cobas_ise_indir', name: 'Roche Cobas (ISE indir.)', mean: 91.95, sdpa: 2.20, n: 1500 }, { id: 'abbott_architect_ise_indir', name: 'Abbott Architect (ISE indir.)', mean: 92.10, sdpa: 2.25, n: 1200 },
+                    { id: 'beckman_au_ise_indir', name: 'Beckman Coulter AU (ISE indir.)', mean: 91.75, sdpa: 2.40, n: 800 }, { id: 'siemens_atellica_ise_indir', name: 'Siemens Atellica (ISE indir.)', mean: 92.00, sdpa: 2.30, n: 750 },
+                ]},
+                { id: 'cholesterol', name: 'Cholesterol', unit: 'mmol/l', tdp: 10.0, methods: [ {id: 'all', name: 'All Methods', mean: 7.38, sdpa: 0.35, n: 8200} ]},
+                { id: 'ck', name: 'CK, Total', unit: 'U/l', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 531.03, sdpa: 35.13, n: 7000} ]},
+                { id: 'creatinine', name: 'Creatinine', unit: 'µmol/l', tdp: 12.0, methods: [ {id: 'all', name: 'All Methods', mean: 389.2, sdpa: 27.58, n: 8100}, {id: 'jaffe', name: 'Jaffe', mean: 395.0, sdpa: 29.0, n: 4000}, {id: 'enzymatic', name: 'Enzymatic', mean: 385.0, sdpa: 25.0, n: 4100} ]},
+                { id: 'ggt', name: 'GGT', unit: 'U/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 151.85, sdpa: 13.85, n: 7200} ]},
+                { id: 'glucose', name: 'Glucose', unit: 'mmol/l', tdp: 7.0, methods: [ {id: 'all', name: 'All Methods', mean: 14.12, sdpa: 0.64, n: 8500} ]},
+                { id: 'iron', name: 'Iron', unit: 'µmol/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 39.7, sdpa: 2.38, n: 6000} ]},
+                { id: 'ldh', name: 'LD (LDH)', unit: 'U/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 335.71, sdpa: 20.65, n: 7000} ]},
+                { id: 'lipase', name: 'Lipase', unit: 'U/l', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 72.09, sdpa: 8.67, n: 5500} ]},
+                { id: 'magnesium', name: 'Magnesium', unit: 'mmol/l', tdp: 10.0, methods: [ {id: 'all', name: 'All Methods', mean: 1.78, sdpa: 0.11, n: 6800} ]},
+                { id: 'phosphate', name: 'Phosphate, Inorganic', unit: 'mmol/l', tdp: 10.0, methods: [ {id: 'all', name: 'All Methods', mean: 2.28, sdpa: 0.118, n: 7200} ]},
+                { id: 'potassium', name: 'Potassium', unit: 'mmol/l', tdp: 6.0, methods: [ {id: 'all', name: 'All Methods', mean: 5.80, sdpa: 0.205, n: 8400} ]},
+                { id: 'protein_total', name: 'Protein, Total', unit: 'g/l', tdp: 8.0, methods: [ {id: 'all', name: 'All Methods', mean: 44.92, sdpa: 2.32, n: 7900} ]},
+                { id: 'sodium', name: 'Sodium', unit: 'mmol/l', tdp: 4.0, methods: [ {id: 'all', name: 'All Methods', mean: 160.95, sdpa: 3.42, n: 8450} ]},
+                { id: 'urea', name: 'Urea', unit: 'mmol/l', tdp: 12.0, methods: [ {id: 'all', name: 'All Methods', mean: 21.18, sdpa: 1.45, n: 8200} ]},
+                { id: 'uric_acid', name: 'Uric Acid', unit: 'µmol/l', tdp: 12.0, methods: [ {id: 'all', name: 'All Methods', mean: 520.0, sdpa: 28.5, n: 8000} ]},
+            ]
+        },
+        lipids: {
+            title: {en: "Lipids", ar: "الدهون"}, icon: 'fa-solid fa-droplet',
+             analytes: [
+                { id: 'cholesterol', name: 'Cholesterol', unit: 'mmol/l', tdp: 10.0, methods: [ {id: 'all', name: 'All Methods', mean: 7.38, sdpa: 0.35, n: 8200} ]},
+                { id: 'hdl', name: 'HDL Cholesterol', unit: 'mmol/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 2.97, sdpa: 0.33, n: 7800} ]},
+                { id: 'ldl', name: 'LDL Cholesterol', unit: 'mmol/l', tdp: 12.0, methods: [ {id: 'all', name: 'All Methods', mean: 4.20, sdpa: 0.48, n: 7500} ]},
+                { id: 'trigs', name: 'Triglycerides', unit: 'mmol/l', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 2.88, sdpa: 0.33, n: 8100} ]},
+             ]
+        },
+        hematology: {
+            title: {en: "Hematology", ar: "أمراض الدم"}, icon: 'fa-tint',
+            analytes: [
+                { id: 'hgb', name: 'Hemoglobin', unit: 'g/dL', tdp: 7.1, methods: [
+                    { id: 'all', name: 'All Methods', mean: 13.321, sdpa: 0.30, n: 7539 }, { id: 'sysmex_xn', name: 'Sysmex XN-Series', mean: 13.29, sdpa: 0.22, n: 2100 },
+                    { id: 'beckman_dxh', name: 'Beckman Coulter DxH', mean: 13.35, sdpa: 0.25, n: 1850 },
+                    { id: 'abbott_alinity', name: 'Abbott Alinity h-series', mean: 13.33, sdpa: 0.24, n: 1100 },
+                    { id: 'mindray_bc', name: 'Mindray BC-Series', mean: 13.41, sdpa: 0.32, n: 950 }, 
+                    { id: 'siemens_advia', name: 'Siemens Advia', mean: 13.25, sdpa: 0.28, n: 450 },
+                ]},
+                { id: 'wbc', name: 'WBC', unit: 'x10⁹/L', tdp: 12.0, methods: [
+                    { id: 'all', name: 'All Methods', mean: 8.78, sdpa: 0.65, n: 7500 }, { id: 'sysmex_xn', name: 'Sysmex XN-Series', mean: 8.72, sdpa: 0.55, n: 2100 },
+                    { id: 'beckman_dxh', name: 'Beckman Coulter DxH', mean: 8.81, sdpa: 0.60, n: 1850 }, { id: 'abbott_alinity', name: 'Abbott Alinity h-series', mean: 8.75, sdpa: 0.58, n: 1100 },
+                ]},
+                { id: 'plt', name: 'Platelet', unit: 'x10⁹/L', tdp: 15.0, methods: [
+                    { id: 'all', name: 'All Methods', mean: 250, sdpa: 25, n: 7450 }, { id: 'sysmex_xn_impedance', name: 'Sysmex XN (Impedance)', mean: 248, sdpa: 22, n: 1900 },
+                    { id: 'sysmex_xn_optical', name: 'Sysmex XN (Optical)', mean: 255, sdpa: 20, n: 1800 }, { id: 'beckman_dxh', name: 'Beckman Coulter DxH', mean: 252, sdpa: 24, n: 1850 },
+                ]},
+                { id: 'rbc', name: 'RBC', unit: 'x10¹²/L', tdp: 6.0, methods: [ { id: 'all', name: 'All Methods', mean: 4.50, sdpa: 0.20, n: 7500 } ]},
+                { id: 'hct', name: 'Hematocrit', unit: '%', tdp: 6.0, methods: [ { id: 'all', name: 'All Methods', mean: 40.0, sdpa: 1.8, n: 7500 } ]},
+            ]
+        },
+        coagulation: {
+            title: {en: "Coagulation", ar: "التخثر"}, icon: 'fa-solid fa-stopwatch',
+            analytes: [
+                { id: 'pt_sec', name: 'Prothrombin Time (PT)', unit: 'sec', tdp: 15.0, methods: [ { id: 'all', name: 'All Methods', mean: 12.5, sdpa: 1.0, n: 4500 }, { id: 'stago', name: 'Stago', mean: 12.3, sdpa: 0.9, n: 1500 }, { id: 'sysmex_cs', name: 'Sysmex CS-Series', mean: 12.6, sdpa: 1.1, n: 1200 }] },
+                { id: 'pt_inr', name: 'INR', unit: '', tdp: 20.0, methods: [ { id: 'all', name: 'All Methods', mean: 1.1, sdpa: 0.1, n: 4500 } ] },
+                { id: 'aptt', name: 'APTT', unit: 'sec', tdp: 20.0, methods: [ { id: 'all', name: 'All Methods', mean: 30.0, sdpa: 3.0, n: 4400 } ] },
+                { id: 'fibrinogen', name: 'Fibrinogen', unit: 'g/L', tdp: 20.0, methods: [ { id: 'all', name: 'All Methods', mean: 3.0, sdpa: 0.3, n: 4000 } ] },
+            ]
+        },
+        serology: {
+            title: {en: "Serology", ar: "علم الأمصال"}, icon: 'fa-solid fa-shield-heart',
+            analytes: [
+                { id: 'hbsag', name: 'HBsAg', unit: 'S/CO', tdp: 30.0, methods: [ 
+                    { id: 'all', name: 'All Methods', mean: 1.930, sdpa: 0.95, n: 1083 },
+                    { id: 'abbott_architect_alinity', name: 'Abbott Architect/Alinity', mean: 1.506, sdpa: 0.117, n: 306 },
+                    { id: 'roche_cobas', name: 'Roche Cobas e-series', mean: 3.679, sdpa: 0.147, n: 243 },
+                    { id: 'siemens_atellica_centaur', name: 'Siemens Atellica/Centaur', mean: 2.301, sdpa: 0.201, n: 105 },
+                    { id: 'beckman_access', name: 'Beckman Coulter Access', mean: 0.844, sdpa: 0.06, n: 8 },
+                    { id: 'ortho_vitros', name: 'Ortho Vitros', mean: 1.25, sdpa: 0.15, n: 50 },
+                    { id: 'snibe_maglumi', name: 'SNIBE Maglumi', mean: 1.85, sdpa: 0.22, n: 30 },
+                ] },
+                { id: 'anti_hcv', name: 'Anti-HCV', unit: 'S/CO', tdp: 30.0, methods: [ 
+                    { id: 'all', name: 'All Methods', mean: 4.8, sdpa: 0.7, n: 2800 },
+                    { id: 'abbott_architect_alinity', name: 'Abbott Architect/Alinity', mean: 4.5, sdpa: 0.6, n: 800 },
+                    { id: 'roche_cobas', name: 'Roche Cobas e-series', mean: 5.1, sdpa: 0.65, n: 750 },
+                    { id: 'siemens_atellica_centaur', name: 'Siemens Atellica/Centaur', mean: 4.9, sdpa: 0.7, n: 400 },
+                ] },
+                { id: 'anti_hiv', name: 'Anti-HIV', unit: 'S/CO', tdp: 30.0, methods: [ 
+                    { id: 'all', name: 'All Methods', mean: 3.9, sdpa: 0.6, n: 2900 },
+                    { id: 'abbott_architect_alinity', name: 'Abbott Architect/Alinity', mean: 3.8, sdpa: 0.5, n: 900 },
+                    { id: 'roche_cobas', name: 'Roche Cobas e-series', mean: 4.0, sdpa: 0.55, n: 850 },
+                    { id: 'diasorin_liaison', name: 'DiaSorin Liaison', mean: 3.95, sdpa: 0.6, n: 18 },
+                ] },
+            ]
+        },
+        hormones: {
+            title: {en: "Hormones", ar: "الهرمونات"}, icon: 'fa-dna',
+            analytes: [
+                { id: 'tsh', name: 'TSH', unit: 'mIU/L', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 2.50, sdpa: 0.25, n: 9000}, {id: 'roche_cobas', name: 'Roche Cobas', mean: 2.45, sdpa: 0.22, n: 3000}, {id: 'abbott_architect_alinity', name: 'Abbott Architect/Alinity', mean: 2.55, sdpa: 0.28, n: 2500}, {id: 'siemens_atellica_centaur', name: 'Siemens Atellica/Centaur', mean: 2.52, sdpa: 0.26, n: 2000}, {id: 'beckman_access_dxi', name: 'Beckman Access/DxI', mean: 2.51, sdpa: 0.27, n: 1500} ]},
+                { id: 'ft4', name: 'Free T4', unit: 'pmol/L', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 15.0, sdpa: 1.2, n: 8800} ]},
+                { id: 'ft3', name: 'Free T3', unit: 'pmol/L', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 4.5, sdpa: 0.4, n: 8500} ]},
+                { id: 'prolactin', name: 'Prolactin', unit: 'mIU/L', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 350, sdpa: 30, n: 7000} ]},
+            ]
+        },
+        tumor_markers: {
+            title: {en: "Tumor Markers", ar: "علامات الأورام"}, icon: 'fa-shield-virus',
+             analytes: [
+                { id: 'afp', name: 'AFP', unit: 'IU/mL', tdp: 25.0, methods: [ {id: 'all', name: 'All Methods', mean: 50.0, sdpa: 5.0, n: 5000} ]},
+                { id: 'cea', name: 'CEA', unit: 'ng/mL', tdp: 25.0, methods: [ {id: 'all', name: 'All Methods', mean: 10.0, sdpa: 1.2, n: 6000} ]},
+                { id: 'psa', name: 'Total PSA', unit: 'ng/mL', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 4.0, sdpa: 0.4, n: 7000} ]},
+             ]
+        },
+        cardiac: {
+            title: {en: "Cardiac Markers", ar: "واسمات القلب"}, icon: 'fa-heart-pulse',
+            analytes: [
+                { id: 'troponin_i', name: 'Troponin-I', unit: 'ng/mL', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 0.85, sdpa: 0.12, n: 4000} ]},
+                { id: 'troponin_t', name: 'Troponin-T', unit: 'ng/mL', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 0.92, sdpa: 0.15, n: 3500} ]},
+                { id: 'ck_mb', name: 'CK-MB', unit: 'ng/mL', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 15.5, sdpa: 2.5, n: 5000} ]},
+                { id: 'pro_bnp', name: 'Pro-BNP', unit: 'pg/mL', tdp: 25.0, methods: [ {id: 'all', name: 'All Methods', mean: 120, sdpa: 25, n: 3000} ]},
+            ]
+        },
+        hba1c: {
+            title: {en: "HbA1c", ar: "السكر التراكمي"}, icon: 'fa-staff-snake',
+            analytes: [
+                { id: 'hba1c_ngsp', name: 'HbA1c (NGSP)', unit: '%', tdp: 8.0, methods: [ {id: 'all', name: 'All Methods', mean: 6.5, sdpa: 0.3, n: 6000}, {id: 'hplc', name: 'HPLC', mean: 6.4, sdpa: 0.25, n: 4000}, {id: 'immunoassay', name: 'Immunoassay', mean: 6.6, sdpa: 0.35, n: 2000} ]},
+                { id: 'hba1c_ifcc', name: 'HbA1c (IFCC)', unit: 'mmol/mol', tdp: 8.0, methods: [ {id: 'all', name: 'All Methods', mean: 48, sdpa: 3.3, n: 6000} ]},
+            ]
+        },
+        therapeutic_drugs: {
+            title: {en: "Therapeutic Drugs", ar: "مراقبة الأدوية"}, icon: 'fa-pills',
+            analytes: [
+                { id: 'digoxin', name: 'Digoxin', unit: 'ng/mL', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 1.2, sdpa: 0.2, n: 1500} ]},
+                { id: 'phenytoin', name: 'Phenytoin', unit: 'µg/mL', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 15.0, sdpa: 2.0, n: 2000} ]},
+                { id: 'valproic_acid', name: 'Valproic Acid', unit: 'µg/mL', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 75.0, sdpa: 8.0, n: 2200} ]},
+            ]
+        },
+        urine_chemistry: {
+            title: {en: "Urine Chemistry", ar: "كيمياء البول"}, icon: 'fa-prescription-bottle',
+            analytes: [
+                { id: 'urine_creat', name: 'Urine Creatinine', unit: 'mmol/L', tdp: 15.0, methods: [ {id: 'all', name: 'All Methods', mean: 10.5, sdpa: 1.2, n: 3000} ]},
+                { id: 'urine_protein', name: 'Urine Protein', unit: 'g/L', tdp: 20.0, methods: [ {id: 'all', name: 'All Methods', mean: 0.15, sdpa: 0.05, n: 2500} ]},
+                { id: 'urine_glucose', name: 'Urine Glucose', unit: 'mmol/L', tdp: 25.0, methods: [ {id: 'all', name: 'All Methods', mean: 5.0, sdpa: 1.0, n: 2800} ]},
+            ]
+        },
+    };
+    // --- END: THE ABSOLUTE RIQAS DATABASE ---
+
+    // --- I18N Translation Store ---
+    const translations = {
+        en: {
+            app_subtitle: "Integrated Predictive Simulator",
+            manage_tests: "Manage Tests",
+            export_report: "Export Report",
+            export_pdf: "Export as PDF",
+            export_html: "Export as HTML",
+            page_subtitle: "Enter your results and predict your performance with absolute precision before submission.",
+            peer_group_label: "Select Your Instrument / Method",
+            manage_tests_title: "Manage Department Tests",
+            cancel: "Cancel",
+            save_changes: "Save Changes",
+            select_all: "Select All",
+            deselect_all: "Deselect All",
+            troubleshooting_title: "Suggested Actions",
+            advice_recalibrate: "Review instrument calibration.",
+            advice_check_reagents: "Check reagent expiry, storage, and preparation.",
+            advice_run_iqc: "Run internal quality control (IQC) materials.",
+            advice_severe_deviation: "Severe deviation detected. Investigate immediately.",
+            advice_sample_integrity_hema: "Check sample integrity (e.g., clots, mixing).",
+            kpi_acceptable: "Acceptable Results",
+            kpi_bias: "Mean Bias (SDI)",
+            kpi_imprecision: "Imprecision (SD)",
+            kpi_action_required: "Action Required",
+            sdi_chart_title: "Standard Deviation Index (SDI) Chart",
+            histo_chart_title: "Distribution Histogram",
+            perf_chart_title: "Performance Over Cycles (Target Score)",
+            report_title: "Predictive Performance Report",
+            report_dept: "Department",
+            report_peer_group: "Peer Group",
+            report_date: "Report Date",
+            report_kpi_title: "Key Performance Indicators",
+            report_charts_title: "Graphical Summary",
+            report_details_title: "Detailed Results",
+            analyte: "Analyte",
+            your_result: "Your Result",
+            peer_mean: "Peer Mean",
+            status: "Status",
+            status_good: "Acceptable",
+            status_action: "Action",
+            status_unacceptable: "Unacceptable",
+            peer_group_info: "Peer Group Information",
+            no_tests_selected: "No tests selected. Please use the 'Manage Tests' button to activate analytes.",
+            distribution_of_labs: "Distribution of Labs",
+            lab_count: "Number of Labs",
+            concentration: "Concentration",
+            auto_comment_title: "Auto-Commentary",
+            comment_good: "Overall performance is acceptable. All selected analytes are within satisfactory limits.",
+            comment_action: "Performance requires attention. Some analytes show minor deviation. Review is recommended.",
+            comment_unacceptable: "Unacceptable performance detected. Significant deviation in one or more analytes requires immediate investigation.",
+            reviewed_by: "Reviewed By",
+            approved_by: "Approved By",
+            signature: "Signature"
+        },
+        ar: {
+            app_subtitle: "المحاكي التنبؤي المتكامل",
+            manage_tests: "إدارة الاختبارات",
+            export_report: "تصدير التقرير",
+            export_pdf: "تصدير كـ PDF",
+            export_html: "تصدير كـ HTML",
+            page_subtitle: "أدخل نتائجك وتوقع أداءك بدقة مطلقة قبل الإرسال.",
+            peer_group_label: "اختر جهازك / المنهجية",
+            manage_tests_title: "إدارة اختبارات القسم",
+            cancel: "إلغاء",
+            save_changes: "حفظ التغييرات",
+            select_all: "اختيار الكل",
+            deselect_all: "إلغاء اختيار الكل",
+            troubleshooting_title: "إجراءات مقترحة",
+            advice_recalibrate: "مراجعة معايرة الجهاز.",
+            advice_check_reagents: "فحص صلاحية وتخزين الكواشف.",
+            advice_run_iqc: "فحص عينات كنترول الجودة الداخلي (IQC).",
+            advice_severe_deviation: "تم كشف انحراف حاد. يجب التحقيق فوراً.",
+            advice_sample_integrity_hema: "فحص سلامة العينة (مثل التجلطات، الخلط).",
+            kpi_acceptable: "النتائج المقبولة",
+            kpi_bias: "متوسط التحيز (SDI)",
+            kpi_imprecision: "عدم الدقة (SD)",
+            kpi_action_required: "تحاليل تتطلب إجراء",
+            sdi_chart_title: "مخطط الانحراف المعياري (SDI)",
+            histo_chart_title: "مدرج التوزيع (Histogram)",
+            perf_chart_title: "الأداء عبر الدورات (Target Score)",
+            report_title: "تقرير الأداء التنبؤي",
+            report_dept: "القسم",
+            report_peer_group: "المجموعة المرجعية",
+            report_date: "تاريخ التقرير",
+            report_kpi_title: "مؤشرات الأداء الرئيسية",
+            report_charts_title: "الملخص الرسومي",
+            report_details_title: "النتائج التفصيلية",
+            analyte: "التحليل",
+            your_result: "نتيجتك",
+            peer_mean: "متوسط المجموعة",
+            status: "الحالة",
+            status_good: "مقبول",
+            status_action: "إجراء",
+            status_unacceptable: "غير مقبول",
+            peer_group_info: "معلومات المجموعة المرجعية",
+            no_tests_selected: "لا توجد اختبارات محددة. يرجى استخدام زر 'إدارة الاختبارات' لتفعيل التحاليل.",
+            distribution_of_labs: "توزيع المختبرات",
+            lab_count: "عدد المختبرات",
+            concentration: "التركيز",
+            auto_comment_title: "التعليق التلقائي",
+            comment_good: "الأداء العام مقبول. جميع التحاليل المختارة ضمن الحدود المرضية.",
+            comment_action: "الأداء يتطلب الانتباه. بعض التحاليل تظهر انحرافًا طفيفًا. يوصى بالمراجعة.",
+            comment_unacceptable: "تم كشف أداء غير مقبول. انحراف كبير في واحد أو أكثر من التحاليل يتطلب تحقيقًا فوريًا.",
+            reviewed_by: "تمت المراجعة بواسطة",
+            approved_by: "تم الاعتماد بواسطة",
+            signature: "التوقيع"
+        }
+    };
+
+    // Professional color palette for charts
+    const CHART_PALETTE = ['#6366f1', '#14b8a6', '#f97316', '#3b82f6', '#ec4899', '#8b5cf6', '#ef4444', '#10b981', '#f59e0b', '#d946ef', '#0ea5e9', '#64748b'];
+
+    const App = {
+        state: {
+            currentDepartment: 'chemistry',
+            currentMethod: 'all',
+            lang: 'ar',
+            theme: 'light',
+            results: {}, 
+            activeAnalytes: {}, 
+            historicalData: {},
+            charts: {}
+        },
+        
+        init() {
+            window.jspdf = window.jspdf.jsPDF;
+            this.cacheDOM();
+            this.setInitialState();
+            this.bindEvents();
+            this.render();
+        },
+
+        cacheDOM() {
+            this.dom = {
+                html: document.documentElement,
+                body: document.body,
+                mainContent: document.getElementById('main-content'),
+                sidebar: document.getElementById('sidebar'),
+                departmentNav: document.getElementById('department-nav'),
+                departmentTitle: document.getElementById('department-title'),
+                methodSelector: document.getElementById('method-selector'),
+                kpiContainer: document.getElementById('kpi-container'),
+                analytesGrid: document.getElementById('analytes-grid'),
+                chartsContainer: document.getElementById('charts-container'),
+                exportPDF: document.getElementById('export-pdf'),
+                exportHTML: document.getElementById('export-html'),
+                themeToggleBtn: document.getElementById('theme-toggle-btn'),
+                langToggleBtn: document.getElementById('lang-toggle-btn'),
+                manageTestsBtn: document.getElementById('manage-tests-btn'),
+                testModal: document.getElementById('test-modal'),
+                testChecklist: document.getElementById('test-checklist'),
+                cancelModalBtn: document.getElementById('cancel-modal-btn'),
+                closeModalBtn: document.getElementById('close-modal-btn'),
+                saveModalBtn: document.getElementById('save-modal-btn'),
+                selectAllBtn: document.getElementById('select-all-btn'),
+                deselectAllBtn: document.getElementById('deselect-all-btn'),
+            };
+        },
+
+        setInitialState() {
+            Object.keys(riqasDatabase).forEach(deptKey => {
+                this.state.results[deptKey] = {};
+                this.state.historicalData[deptKey] = {};
+                const activeAnalytes = new Set();
+                riqasDatabase[deptKey].analytes.forEach(analyte => {
+                    activeAnalytes.add(analyte.id);
+                    const allMethodsMean = analyte.methods.find(m => m.id === 'all').mean;
+                    this.state.results[deptKey][analyte.id] = { yourResult: allMethodsMean };
+                    this.state.historicalData[deptKey][analyte.id] = Array.from({ length: 11 }, () => {
+                        const sdi = (Math.random() * 4) - 2;
+                        return { sdi, ts: Math.max(0, 100 - (Math.abs(sdi) * 12.5)) };
+                    });
+                });
+                this.state.activeAnalytes[deptKey] = activeAnalytes;
+            });
+        },
+
+        bindEvents() {
+            this.dom.departmentNav.addEventListener('click', e => { e.preventDefault(); const link = e.target.closest('.nav-link'); if (link) { this.state.currentDepartment = link.dataset.department; this.state.currentMethod = 'all'; this.render(); } });
+            this.dom.methodSelector.addEventListener('change', e => { this.state.currentMethod = e.target.value; this.render(); });
+            this.dom.analytesGrid.addEventListener('input', e => { if (e.target.matches('.analyte-input, .analyte-slider')) this.handleInputChange(e); });
+            this.dom.exportPDF.addEventListener('click', (e) => { e.preventDefault(); this.generateReport('pdf'); });
+            this.dom.exportHTML.addEventListener('click', (e) => { e.preventDefault(); this.generateReport('html'); });
+            this.dom.themeToggleBtn.addEventListener('click', () => this.toggleTheme());
+            this.dom.langToggleBtn.addEventListener('click', () => this.toggleLanguage());
+            this.dom.manageTestsBtn.addEventListener('click', () => this.renderTestManagementModal());
+            this.dom.cancelModalBtn.addEventListener('click', () => this.hideModal());
+            this.dom.closeModalBtn.addEventListener('click', () => this.hideModal());
+            this.dom.saveModalBtn.addEventListener('click', () => this.saveActiveAnalytes());
+            this.dom.selectAllBtn.addEventListener('click', () => this.toggleAllCheckboxes(true));
+            this.dom.deselectAllBtn.addEventListener('click', () => this.toggleAllCheckboxes(false));
+        },
+        
+        hideModal() {
+            this.dom.testModal.classList.add('hidden');
+            this.dom.testModal.classList.remove('flex');
+        },
+
+        toggleAllCheckboxes(checked) {
+            this.dom.testChecklist.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = checked);
+        },
+
+        getEffectiveData(analyteId) {
+            const { currentDepartment, currentMethod } = this.state;
+            const analyte = riqasDatabase[currentDepartment].analytes.find(a => a.id === analyteId);
+            if (!analyte) return { methodData: null, resultData: null };
+            
+            let methodData = analyte.methods.find(m => m.id === currentMethod);
+            if (!methodData) {
+                methodData = analyte.methods.find(m => m.id === 'all');
+            }
+
+            const resultData = this.state.results[currentDepartment][analyteId];
+            return { methodData, resultData };
+        },
+
+        calculatePerformance(yourResult, methodData) {
+            if (!methodData || yourResult === undefined) return { sdi: 0, dev: 0, ts: 0, status: 'N/A', statusClass: '' };
+            const { mean, sdpa } = methodData;
+            const sdi = sdpa !== 0 ? (yourResult - mean) / sdpa : 0;
+            const dev = mean !== 0 ? ((yourResult - mean) / mean) * 100 : 0;
+            let statusKey, statusClass;
+            if (Math.abs(sdi) <= 2.0) { [statusKey, statusClass] = ['status_good', 'status-good']; }
+            else if (Math.abs(sdi) < 3.0) { [statusKey, statusClass] = ['status_action', 'status-action']; }
+            else { [statusKey, statusClass] = ['status_unacceptable', 'status-unacceptable']; }
+            const status = this.i18n(statusKey);
+            const ts = Math.max(0, 100 - (Math.abs(sdi) * 12.5));
+            return { sdi, dev, ts, status, status, statusClass };
+        },
+
+        handleInputChange(e) {
+            const card = e.target.closest('.analyte-card');
+            if (!card) return;
+            const id = card.dataset.analyteId;
+            const yourResult = parseFloat(e.target.value);
+            if (isNaN(yourResult)) return;
+            this.state.results[this.state.currentDepartment][id].yourResult = yourResult;
+            this.updateUIForAnalyte(id, e.target);
+        },
+
+        render() {
+            this.dom.html.dir = this.state.lang === 'ar' ? 'rtl' : 'ltr';
+            this.dom.body.style.fontFamily = this.state.lang === 'ar' ? 'var(--font-ar)' : 'var(--font-en)';
+            this.dom.mainContent.style.marginRight = this.state.lang === 'ar' ? '18rem' : '0';
+            this.dom.mainContent.style.marginLeft = this.state.lang === 'en' ? '18rem' : '0';
+            this.dom.sidebar.style.right = this.state.lang === 'ar' ? '0' : 'auto';
+            this.dom.sidebar.style.left = this.state.lang === 'en' ? '0' : 'auto';
+            this.renderDepartmentNav();
+            this.renderMethodSelector();
+            this.renderAnalyteCards();
+            this.renderKPIs();
+            this.renderChartsLayout();
+            this.renderCharts();
+            this.translateUI();
+        },
+
+        renderDepartmentNav() {
+            const { currentDepartment, lang } = this.state;
+            this.dom.departmentTitle.textContent = riqasDatabase[currentDepartment].title[lang];
+            this.dom.departmentNav.innerHTML = Object.keys(riqasDatabase).map(key => `
+                <a href="#" data-department="${key}" class="nav-link flex items-center p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 ${key === currentDepartment ? 'active' : ''}">
+                    <i class="fa-solid ${riqasDatabase[key].icon} fa-fw text-[var(--text-accent)] icon-margin"></i><span>${riqasDatabase[key].title[lang]}</span>
+                </a>
+            `).join('');
+        },
+
+        renderMethodSelector() {
+            const { currentDepartment, currentMethod } = this.state;
+            const allMethods = new Map();
+             riqasDatabase[currentDepartment].analytes.forEach(analyte => {
+                analyte.methods.forEach(method => {
+                    if (!allMethods.has(method.id)) {
+                        allMethods.set(method.id, {name: method.name, n: method.n});
+                    }
+                });
+            });
+            this.dom.methodSelector.innerHTML = Array.from(allMethods.entries())
+                .map(([id, data]) => `<option value="${id}" ${currentMethod === id ? 'selected' : ''}>${data.name} (${data.n} Labs)</option>`)
+                .join('');
+        },
+
+        renderAnalyteCards() {
+            const { currentDepartment } = this.state;
+            const activeAnalytes = Array.from(this.state.activeAnalytes[currentDepartment]);
+            if (activeAnalytes.length === 0) {
+                 this.dom.analytesGrid.innerHTML = `<div class="col-span-full text-center p-8 bg-[var(--bg-secondary)] rounded-lg shadow-md"><p class="text-[var(--text-secondary)]" data-i18n="no_tests_selected"></p></div>`;
+                 return;
+            }
+            this.dom.analytesGrid.innerHTML = activeAnalytes.map(analyteId => {
+                const analyte = riqasDatabase[currentDepartment].analytes.find(a => a.id === analyteId);
+                const { methodData, resultData } = this.getEffectiveData(analyteId);
+                if (!methodData || !resultData) return '';
+
+                const perf = this.calculatePerformance(resultData.yourResult, methodData);
+                const allMethodsData = analyte.methods.find(m => m.id === 'all');
+                const sliderMin = allMethodsData.mean - 4 * allMethodsData.sdpa;
+                const sliderMax = allMethodsData.mean + 4 * allMethodsData.sdpa;
+                
+                let cardHTML = `
+                    <div id="card-${analyteId}" data-analyte-id="${analyteId}" class="analyte-card p-5 rounded-xl space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h4 class="font-extrabold text-xl">${analyte.name}</h4>
+                            <span id="badge-${analyteId}" class="status-badge ${perf.statusClass}">${perf.status}</span>
+                        </div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="block text-sm font-medium text-[var(--text-secondary)]">${this.i18n('your_result')} (${analyte.unit})</label>
+                                <input type="number" step="any" value="${resultData.yourResult.toFixed(3)}" class="analyte-input w-28 p-1 text-center border border-[var(--border-color)] rounded-md bg-[var(--bg-tertiary)]">
+                            </div>
+                            <input type="range" min="${sliderMin}" max="${sliderMax}" step="${allMethodsData.sdpa / 20}" value="${resultData.yourResult}" class="analyte-slider w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div class="bg-[var(--bg-tertiary)] p-3 rounded-lg text-sm">
+                           <p class="font-bold text-[var(--text-secondary)] mb-2" data-i18n="peer_group_info"></p>
+                           <div id="peer-info-${analyteId}" class="grid grid-cols-3 gap-x-2 text-center">
+                                <div><span class="font-semibold text-[var(--text-accent)]">${methodData.mean.toFixed(3)}</span><p class="text-xs text-[var(--text-secondary)]">Mean</p></div>
+                                <div><span class="font-semibold text-[var(--text-accent)]">${methodData.sdpa.toFixed(3)}</span><p class="text-xs text-[var(--text-secondary)]">SDPA</p></div>
+                                <div><span class="font-semibold text-[var(--text-accent)]">${methodData.n}</span><p class="text-xs text-[var(--text-secondary)]">Labs</p></div>
+                           </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-x-2 text-center font-semibold">
+                            <div><span id="sdi-val-${analyteId}" class="block text-2xl">${perf.sdi.toFixed(2)}</span><p class="text-xs text-[var(--text-secondary)]">SDI</p></div>
+                            <div><span id="dev-val-${analyteId}" class="block text-2xl">${perf.dev.toFixed(1)}%</span><p class="text-xs text-[var(--text-secondary)]">%DEV</p></div>
+                            <div><span id="ts-val-${analyteId}" class="block text-2xl">${perf.ts.toFixed(0)}</span><p class="text-xs text-[var(--text-secondary)]">Target Score</p></div>
+                        </div>
+                `;
+                if (perf.status !== this.i18n('status_good')) {
+                    cardHTML += this.renderTroubleshooting(analyte, perf);
+                }
+                cardHTML += `</div>`;
+                return cardHTML;
+            }).join('');
+        },
+        
+        updateUIForAnalyte(id, targetElement) {
+            const card = document.getElementById(`card-${id}`);
+            const input = card.querySelector('.analyte-input');
+            const slider = card.querySelector('.analyte-slider');
+            
+            const { methodData, resultData } = this.getEffectiveData(id);
+            if (!methodData || !resultData) return;
+
+            if (targetElement.type === 'range') {
+                input.value = resultData.yourResult.toFixed(3);
+            } else if (targetElement.type === 'number') {
+                slider.value = resultData.yourResult;
+            }
+
+            const perf = this.calculatePerformance(resultData.yourResult, methodData);
+            
+            card.querySelector(`#sdi-val-${id}`).textContent = perf.sdi.toFixed(2);
+            card.querySelector(`#dev-val-${id}`).textContent = perf.dev.toFixed(1) + '%';
+            card.querySelector(`#ts-val-${id}`).textContent = perf.ts.toFixed(0);
+
+            const badge = card.querySelector(`#badge-${id}`);
+            badge.textContent = perf.status;
+            badge.className = `status-badge ${perf.statusClass}`;
+            
+            const peerInfo = card.querySelector(`#peer-info-${id}`);
+            peerInfo.innerHTML = `
+                <div><span class="font-semibold text-[var(--text-accent)]">${methodData.mean.toFixed(3)}</span><p class="text-xs text-[var(--text-secondary)]">Mean</p></div>
+                <div><span class="font-semibold text-[var(--text-accent)]">${methodData.sdpa.toFixed(3)}</span><p class="text-xs text-[var(--text-secondary)]">SDPA</p></div>
+                <div><span class="font-semibold text-[var(--text-accent)]">${methodData.n}</span><p class="text-xs text-[var(--text-secondary)]">Labs</p></div>
+            `;
+            
+            let troubleshootingDiv = card.querySelector('.troubleshooting-section');
+            if (perf.status !== this.i18n('status_good')) {
+                if (!troubleshootingDiv) {
+                    const newDiv = document.createElement('div');
+                    newDiv.innerHTML = this.renderTroubleshooting(riqasDatabase[this.state.currentDepartment].analytes.find(a=>a.id===id), perf);
+                    card.appendChild(newDiv.children[0]);
+                    this.translateUI();
+                }
+            } else {
+                if (troubleshootingDiv) {
+                    troubleshootingDiv.remove();
+                }
+            }
+            
+            this.renderKPIs();
+            this.renderCharts();
+        },
+
+        renderKPIs() {
+            const { currentDepartment } = this.state;
+            const activeAnalytes = Array.from(this.state.activeAnalytes[currentDepartment]);
+            if (activeAnalytes.length === 0) { this.dom.kpiContainer.innerHTML = ''; return; }
+
+            const performances = activeAnalytes.map(analyteId => {
+                const { methodData, resultData } = this.getEffectiveData(analyteId);
+                return this.calculatePerformance(resultData.yourResult, methodData);
+            });
+            
+            const total = performances.length;
+            const acceptable = performances.filter(p => p.statusClass === 'status-good').length;
+            const sdiValues = performances.map(p => p.sdi).filter(sdi => !isNaN(sdi));
+            const meanBias = sdiValues.length ? (sdiValues.reduce((a, b) => a + b, 0) / sdiValues.length) : 0;
+            const imprecision = sdiValues.length > 1 ? Math.sqrt(sdiValues.map(x => Math.pow(x - meanBias, 2)).reduce((a, b) => a + b) / (sdiValues.length - 1)) : 0;
+            
+            const kpis = [
+                { key: 'kpi_acceptable', value: `${total > 0 ? ((acceptable/total)*100).toFixed(0) : 0}%`, icon: 'fa-check-circle', color: 'indigo' },
+                { key: 'kpi_bias', value: meanBias.toFixed(2), icon: 'fa-crosshairs', color: 'blue' },
+                { key: 'kpi_imprecision', value: imprecision.toFixed(2), icon: 'fa-chart-line', color: 'green' },
+                { key: 'kpi_action_required', value: total - acceptable, icon: 'fa-triangle-exclamation', color: 'yellow' }
+            ];
+             this.dom.kpiContainer.innerHTML = kpis.map(kpi => `
+                <div class="bg-[var(--bg-secondary)] p-4 rounded-lg shadow-sm flex items-center border-l-4 rtl:border-l-0 rtl:border-r-4 border-${kpi.color}-500">
+                    <div class="p-3 bg-${kpi.color}-100 text-${kpi.color}-600 rounded-full icon-margin">
+                        <i class="fas ${kpi.icon} fa-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-3xl font-bold">${kpi.value}</p>
+                        <p class="text-[var(--text-secondary)]" data-i18n="${kpi.key}"></p>
+                    </div>
+                </div>
+            `).join('');
+        },
+
+        renderChartsLayout() {
+            this.dom.chartsContainer.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-[var(--bg-secondary)] p-6 rounded-xl shadow-lg"><h3 class="text-xl font-bold mb-4 text-center" data-i18n="sdi_chart_title"></h3><div class="relative"><canvas id="sdiChart"></canvas></div></div>
+                    <div class="bg-[var(--bg-secondary)] p-6 rounded-xl shadow-lg"><h3 class="text-xl font-bold mb-4 text-center" data-i18n="histo_chart_title"></h3><select id="histogram-selector" class="w-full p-2 mb-2 border rounded-md"></select><div class="h-80"><canvas id="histogramChart"></canvas></div></div>
+                    <div class="bg-[var(--bg-secondary)] p-6 rounded-xl shadow-lg col-span-1 lg:col-span-2"><h3 class="text-xl font-bold mb-4 text-center" data-i18n="perf_chart_title"></h3><select id="performance-selector" class="w-1/2 p-2 mb-2 border rounded-md"></select><div class="h-80"><canvas id="performanceChart"></canvas></div></div>
+                </div>
+            `;
+             const analytes = riqasDatabase[this.state.currentDepartment].analytes;
+             ['histogram', 'performance'].forEach(type => {
+                  const selector = document.getElementById(`${type}-selector`);
+                  if (selector) {
+                      selector.innerHTML = analytes.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+                      selector.addEventListener('change', () => this.renderCharts());
+                  }
+             });
+        },
+        
+        // --- START: CHART LOGIC REFACTOR ---
+
+        // 1. Get Chart Configurations (Data & Options)
+        getSDIChartConfig() {
+            const activeAnalytes = Array.from(this.state.activeAnalytes[this.state.currentDepartment]);
+            if (activeAnalytes.length === 0) return null;
+
+            const chartData = activeAnalytes.map((analyteId, index) => {
+                const analyte = riqasDatabase[this.state.currentDepartment].analytes.find(a => a.id === analyteId);
+                const { methodData, resultData } = this.getEffectiveData(analyteId);
+                const perf = this.calculatePerformance(resultData.yourResult, methodData);
+                const statusColors = { 'status-good': '#10b981', 'status-action': '#f59e0b', 'status-unacceptable': '#ef4444' };
+                return {
+                    label: analyte.name,
+                    sdi: perf.sdi,
+                    backgroundColor: CHART_PALETTE[index % CHART_PALETTE.length],
+                    borderColor: statusColors[perf.statusClass] || '#64748b'
+                };
+            });
+
+            return {
+                type: 'bar',
+                data: {
+                    labels: chartData.map(d => d.label),
+                    datasets: [{
+                        data: chartData.map(d => d.sdi),
+                        backgroundColor: chartData.map(d => d.backgroundColor),
+                        borderColor: chartData.map(d => d.borderColor),
+                        borderWidth: 2,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    devicePixelRatio: window.devicePixelRatio || 1,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (context) => `SDI: ${context.formattedValue}` } }
+                    },
+                    scales: {
+                        y: { ticks: { font: { size: 10, family: this.state.lang === 'ar' ? 'Tajawal' : 'Inter' } } },
+                        x: { title: { display: true, text: 'SDI' } }
+                    }
+                }
+            };
+        },
+
+        getHistogramChartConfig(analyteId) {
+            if (!analyteId) return null;
+            const { methodData, resultData } = this.getEffectiveData(analyteId);
+            if (!methodData || !resultData) return null;
+
+            const gaussianRandom = (mean = 0, stdev = 1) => { let u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v) * stdev + mean; };
+            const createBins = (data, mean, sdpa) => {
+                if (!sdpa || sdpa === 0) return [{ label: mean.toFixed(2), min: mean - 0.1, max: mean + 0.1, count: data.length }];
+                const binWidth = sdpa / 2;
+                const range = 8 * sdpa;
+                const min = mean - range / 2;
+                const numBins = Math.ceil(range / binWidth);
+                if (numBins <= 0 || !isFinite(numBins)) return [];
+                const bins = Array.from({ length: numBins }, (_, i) => ({ label: (min + i * binWidth).toFixed(2), min: min + i * binWidth, max: min + (i + 1) * binWidth, count: 0 }));
+                data.forEach(d => { for (const bin of bins) { if (d >= bin.min && d < bin.max) { bin.count++; break; } } });
+                return bins;
+            };
+
+            const distribution = Array.from({ length: methodData.n }, () => gaussianRandom(methodData.mean, methodData.sdpa));
+            const bins = createBins(distribution, methodData.mean, methodData.sdpa);
+            const histogramData = {
+                labels: bins.map(b => b.label),
+                datasets: [{ label: `${this.i18n('distribution_of_labs')} (${methodData.name})`, data: bins.map(b => b.count), backgroundColor: 'rgba(75, 192, 192, 0.6)' }]
+            };
+            const yourResultBinIndex = bins.findIndex(bin => resultData.yourResult >= bin.min && resultData.yourResult < bin.max);
+            if (yourResultBinIndex !== -1) {
+                const yourResultData = Array(bins.length).fill(null);
+                yourResultData[yourResultBinIndex] = bins[yourResultBinIndex].count;
+                histogramData.datasets.push({ label: this.i18n('your_result'), data: yourResultData, backgroundColor: 'rgba(239, 68, 68, 0.8)' });
+            }
+
+            return {
+                type: 'bar',
+                data: histogramData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    devicePixelRatio: window.devicePixelRatio || 1,
+                    scales: {
+                        y: { title: { display: true, text: this.i18n('lab_count') } },
+                        x: { stacked: true, title: { display: true, text: this.i18n('concentration') } }
+                    }
+                }
+            };
+        },
+
+        getPerformanceChartConfig(analyteId) {
+            if (!analyteId) return null;
+            const historical = this.state.historicalData[this.state.currentDepartment][analyteId];
+            const { methodData, resultData } = this.getEffectiveData(analyteId);
+            if (!methodData || !resultData || !historical) return null;
+
+            const perf = this.calculatePerformance(resultData.yourResult, methodData);
+            const allData = [...historical, { sdi: perf.sdi, ts: perf.ts }];
+            const labels = allData.map((_, i) => `C${i + 1}`);
+
+            return {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Target Score (TS)', data: allData.map(d => d.ts), borderColor: 'rgb(54, 162, 235)', backgroundColor: 'rgba(54, 162, 235, 0.5)', yAxisID: 'yTS', tension: 0.1 },
+                        { label: 'SDI', data: allData.map(d => d.sdi), borderColor: 'rgb(255, 99, 132)', backgroundColor: 'rgba(255, 99, 132, 0.5)', yAxisID: 'ySDI', tension: 0.1 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    devicePixelRatio: window.devicePixelRatio || 1,
+                    scales: {
+                        yTS: { type: 'linear', display: true, position: this.state.lang === 'ar' ? 'right' : 'left', min: 0, max: 100, title: { text: 'Target Score', display: true } },
+                        ySDI: { type: 'linear', display: true, position: this.state.lang === 'ar' ? 'left' : 'right', min: -4, max: 4, title: { text: 'SDI', display: true }, grid: { drawOnChartArea: false } }
+                    }
+                }
+            };
+        },
+
+        // 2. Render chart functions (now simpler)
+        renderCharts() {
+            this.updateSDIChart();
+            this.updateHistogramChart();
+            this.updatePerformanceChart();
+        },
+
+        updateSDIChart() {
+            const canvas = document.getElementById('sdiChart');
+            if (!canvas) return;
+
+            // DYNAMIC HEIGHT FIX: Adjust container height based on number of analytes
+            const container = canvas.parentElement;
+            const activeAnalytesCount = this.state.activeAnalytes[this.state.currentDepartment].size;
+            if (activeAnalytesCount > 0) {
+                const barHeight = 35; // px per bar, increased for better spacing
+                const chartHeight = Math.max(240, activeAnalytesCount * barHeight); // min height 240px
+                container.style.height = `${chartHeight}px`;
+            } else {
+                 container.style.height = '24rem'; // Default h-96
+            }
+
+            const config = this.getSDIChartConfig();
+            if (this.state.charts.sdi) this.state.charts.sdi.destroy();
+            if (!config) {
+                canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                this.state.charts.sdi = null;
+                return;
+            }
+            this.state.charts.sdi = new Chart(canvas, config);
+        },
+
+        updateHistogramChart() {
+            const canvas = document.getElementById('histogramChart');
+            const selector = document.getElementById('histogram-selector');
+            if (!canvas || !selector) return;
+
+            const config = this.getHistogramChartConfig(selector.value);
+            if (this.state.charts.histogram) this.state.charts.histogram.destroy();
+            if (!config) {
+                 canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                 this.state.charts.histogram = null;
+                 return;
+            }
+            this.state.charts.histogram = new Chart(canvas, config);
+        },
+
+        updatePerformanceChart() {
+            const canvas = document.getElementById('performanceChart');
+            const selector = document.getElementById('performance-selector');
+            if (!canvas || !selector) return;
+            
+            const config = this.getPerformanceChartConfig(selector.value);
+            if (this.state.charts.performance) this.state.charts.performance.destroy();
+            if(!config){
+                canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                this.state.charts.performance = null;
+                return;
+            }
+            this.state.charts.performance = new Chart(canvas, config);
+        },
+        
+        // --- END: CHART LOGIC REFACTOR ---
+
+        renderTroubleshooting(analyte, perf) {
+            const advice = this.getTroubleshootingAdvice(analyte, perf);
+            return `
+                <div class="troubleshooting-section mt-4 border-t border-[var(--border-color)] pt-3">
+                    <h5 class="font-bold text-md text-amber-500 mb-2"><i class="fas fa-exclamation-triangle icon-margin"></i> <span data-i18n="troubleshooting_title"></span></h5>
+                    <ul class="list-disc list-inside text-sm space-y-1 text-[var(--text-secondary)]">
+                        ${advice.map(itemKey => `<li data-i18n="${itemKey}"></li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        },
+        
+        getTroubleshootingAdvice(analyte, perf) {
+            const advice = new Set();
+            advice.add('advice_recalibrate');
+            advice.add('advice_check_reagents');
+            advice.add('advice_run_iqc');
+            if (Math.abs(perf.sdi) > 3.0) {
+                advice.add('advice_severe_deviation');
+            }
+            if (['hgb', 'rbc', 'hct'].includes(analyte.id)) {
+                advice.add('advice_sample_integrity_hema');
+            }
+            return Array.from(advice);
+        },
+        
+        renderTestManagementModal() {
+            const { currentDepartment } = this.state;
+            const allAnalytes = riqasDatabase[currentDepartment].analytes;
+            const activeSet = this.state.activeAnalytes[currentDepartment];
+            this.dom.testChecklist.innerHTML = allAnalytes.map(analyte => `
+                <label class="flex items-center space-x-3 rtl:space-x-reverse p-2 rounded hover:bg-[var(--bg-tertiary)] cursor-pointer">
+                    <input type="checkbox" data-analyte-id="${analyte.id}" class="form-checkbox h-5 w-5 text-[var(--text-accent)] rounded focus:ring-0" ${activeSet.has(analyte.id) ? 'checked' : ''}>
+                    <span>${analyte.name}</span>
+                </label>
+            `).join('');
+            this.dom.testModal.classList.remove('hidden');
+            this.dom.testModal.classList.add('flex');
+        },
+
+        saveActiveAnalytes() {
+            const { currentDepartment } = this.state;
+            const newActiveSet = new Set();
+            this.dom.testChecklist.querySelectorAll('input[type="checkbox"]:checked').forEach(checkbox => {
+                newActiveSet.add(checkbox.dataset.analyteId);
+            });
+            this.state.activeAnalytes[currentDepartment] = newActiveSet;
+            this.hideModal();
+            this.render();
+        },
+        
+        // --- START: REPORT GENERATION REFACTOR ---
+
+        async generateChartImage(config, width, height) {
+            if (!config) return null;
+            const offscreenCanvas = document.createElement('canvas');
+            offscreenCanvas.width = width;
+            offscreenCanvas.height = height;
+
+            // Ensure animation is disabled and background is white for clean export
+            config.options.animation = false;
+            config.options.responsive = false;
+            config.options.maintainAspectRatio = false;
+            config.plugins = config.plugins || [];
+            config.plugins.push({
+                id: 'custom_canvas_background',
+                beforeDraw: (chart) => {
+                    const ctx = chart.canvas.getContext('2d');
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'destination-over';
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(0, 0, chart.width, chart.height);
+                    ctx.restore();
+                }
+            });
+
+            const chart = new Chart(offscreenCanvas, config);
+            // Wait a moment for the chart to render, even without animations
+            await new Promise(resolve => setTimeout(resolve, 50)); 
+            
+            const dataUrl = chart.toBase64Image('image/png', 1.0);
+            chart.destroy();
+            return dataUrl;
+        },
+
+        async getReportHTML() {
+            const { currentDepartment, currentMethod, lang } = this.state;
+            const activeAnalytesIds = Array.from(this.state.activeAnalytes[currentDepartment]);
+            if (activeAnalytesIds.length === 0) return `<h1>${this.i18n('no_tests_selected')}</h1>`;
+            
+            const deptTitle = riqasDatabase[currentDepartment].title[lang];
+            const allMethods = new Map();
+            riqasDatabase[currentDepartment].analytes.forEach(a => a.methods.forEach(m => { if(!allMethods.has(m.id)) allMethods.set(m.id, m); }));
+            const methodName = allMethods.get(currentMethod)?.name || 'N/A';
+            const date = new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB');
+            
+            // Generate chart images on-the-fly, independent of the UI
+            const sdiChartConfig = this.getSDIChartConfig();
+            const sdiImage = await this.generateChartImage(sdiChartConfig, 800, Math.max(400, activeAnalytesIds.length * 40));
+
+            const histoAnalyteId = document.getElementById('histogram-selector')?.value;
+            const histoChartConfig = this.getHistogramChartConfig(histoAnalyteId);
+            const histoImage = await this.generateChartImage(histoChartConfig, 800, 600);
+            
+            const perfAnalyteId = document.getElementById('performance-selector')?.value;
+            const perfChartConfig = this.getPerformanceChartConfig(perfAnalyteId);
+            const perfImage = await this.generateChartImage(perfChartConfig, 800, 600);
+
+            const chartImages = [
+                sdiImage ? `<div class="print-section chart-container"><h3 style="text-align: center; font-weight: bold;">${this.i18n('sdi_chart_title')}</h3><img src="${sdiImage}" style="width:100%;"></div>` : '',
+                histoImage ? `<div class="print-section chart-container"><h3 style="text-align: center; font-weight: bold;">${this.i18n('histo_chart_title')}</h3><img src="${histoImage}" style="width:100%;"></div>` : '',
+                perfImage ? `<div class="print-section chart-container"><h3 style="text-align: center; font-weight: bold;">${this.i18n('perf_chart_title')}</h3><img src="${perfImage}" style="width:100%;"></div>` : ''
+            ].filter(Boolean).join('');
+
+
+            const kpiContainerClone = this.dom.kpiContainer.cloneNode(true);
+            kpiContainerClone.querySelectorAll('[data-i18n]').forEach(el => el.textContent = this.i18n(el.dataset.i18n));
+            const kpiHTML = kpiContainerClone.innerHTML;
+
+            const performances = activeAnalytesIds.map(id => this.calculatePerformance(this.state.results[currentDepartment][id].yourResult, this.getEffectiveData(id).methodData));
+            const overallPerfKey = performances.some(p => p.statusClass === 'status-unacceptable') ? 'unacceptable' : performances.some(p => p.statusClass === 'status-action') ? 'action' : 'good';
+            const autoComment = this.i18n(`comment_${overallPerfKey}`);
+            
+            return `
+                <div style="font-family: ${lang === 'ar' ? 'Tajawal, sans-serif' : 'Inter, sans-serif'}; direction: ${lang === 'ar' ? 'rtl' : 'ltr'}; padding: 20px; color: #0f172a; background-color: #ffffff;">
+                    <style> 
+                        .print-section { page-break-inside: avoid; margin-bottom: 2rem; } 
+                        .kpi-card { display: flex; align-items: center; padding: 1rem; border-left: 4px solid; }
+                        html[dir="rtl"] .kpi-card { border-left: 0; border-right: 4px solid; }
+                        .kpi-icon { padding: 0.75rem; border-radius: 9999px; margin-right: 1rem; }
+                        html[dir="rtl"] .kpi-icon { margin-left: 1rem; margin-right: 0; }
+                        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+                        th, td { border: 1px solid #e2e8f0; padding: 0.75rem; text-align: ${lang === 'ar' ? 'right' : 'left'}; }
+                        thead tr { background-color: #f1f5f9; color: #1e293b; font-weight: bold; }
+                        tbody tr:nth-child(even) { background-color: #f8fafc; }
+                        .chart-container { width: 48%; display: inline-block; vertical-align: top; margin-bottom: 1rem; }
+                        /* --- START: Professional Coloring for Report Table --- */
+                        .status-cell { color: white; font-weight: bold; text-align: center; border-radius: 4px; padding: 5px; }
+                        .status-cell-good { background-color: #10b981 !important; }
+                        .status-cell-action { background-color: #f59e0b !important; }
+                        .status-cell-unacceptable { background-color: #ef4444 !important; }
+                        /* --- END: Professional Coloring --- */
+                    </style>
+                    <h1 style="font-size: 2rem; font-weight: bold; margin-bottom: 0.5rem; color: #4f46e5;">${this.i18n('report_title')}</h1>
+                    <div style="display: flex; justify-content: space-between; color: #64748b; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                        <p><strong>${this.i18n('report_dept')}:</strong> ${deptTitle}</p>
+                        <p><strong>${this.i18n('report_peer_group')}:</strong> ${methodName}</p>
+                        <p><strong>${this.i18n('report_date')}:</strong> ${date}</p>
+                    </div>
+                    <div class="print-section">
+                        <h2 style="font-size: 1.25rem; font-weight: bold; margin-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem;">${this.i18n('report_kpi_title')}</h2>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">${kpiHTML}</div>
+                    </div>
+                     <div class="print-section">
+                        <h2 style="font-size: 1.25rem; font-weight: bold; margin-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem;">${this.i18n('report_details_title')}</h2>
+                        <table>
+                            <thead><tr>
+                                <th>${this.i18n('analyte')}</th> <th>${this.i18n('your_result')}</th>
+                                <th>${this.i18n('peer_mean')}</th> <th>SDI</th>
+                                <th>%DEV</th> <th>TS</th> <th>${this.i18n('status')}</th>
+                            </tr></thead>
+                            <tbody>${activeAnalytesIds.map(id => {
+                                const analyte = riqasDatabase[currentDepartment].analytes.find(a=>a.id===id);
+                                const { methodData, resultData } = this.getEffectiveData(id);
+                                const perf = this.calculatePerformance(resultData.yourResult, methodData);
+                                const statusCellClass = perf.statusClass.replace('status-', 'status-cell-');
+                                return `<tr>
+                                    <td>${analyte.name}</td> <td>${resultData.yourResult.toFixed(3)}</td>
+                                    <td>${methodData.mean.toFixed(3)}</td> <td>${perf.sdi.toFixed(2)}</td>
+                                    <td>${perf.dev.toFixed(1)}%</td> <td>${perf.ts.toFixed(0)}</td> 
+                                    <td class="status-cell ${statusCellClass}">${perf.status}</td>
+                                </tr>`;
+                            }).join('')}</tbody>
+                        </table>
+                    </div>
+                     <div class="print-section">
+                        <h2 style="font-size: 1.25rem; font-weight: bold; margin-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem;">${this.i18n('auto_comment_title')}</h2>
+                        <p style="padding: 1rem; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.5rem;">${autoComment}</p>
+                    </div>
+                     <div class="print-section">
+                        <h2 style="font-size: 1.25rem; font-weight: bold; margin-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem;">${this.i18n('report_charts_title')}</h2>
+                        <div style="display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-around;">${chartImages}</div>
+                    </div>
+                    <div class="print-section" style="margin-top: 5rem; padding-top: 2rem; border-top: 1px solid #e2e8f0;">
+                         <div style="display: flex; justify-content: space-around;">
+                             <div style="text-align: center;">
+                                 <p style="margin-bottom: 2.5rem;">${this.i18n('reviewed_by')}</p>
+                                 <p style="border-top: 1px solid #64748b; padding-top: 0.5rem;">${this.i18n('signature')}</p>
+                             </div>
+                             <div style="text-align: center;">
+                                 <p style="margin-bottom: 2.5rem;">${this.i18n('approved_by')}</p>
+                                 <p style="border-top: 1px solid #64748b; padding-top: 0.5rem;">${this.i18n('signature')}</p>
+                             </div>
+                         </div>
+                    </div>
+                </div>
+            `;
+        },
+
+        async generateReport(format = 'pdf') {
+            const tempContainer = document.createElement('div');
+            tempContainer.style.position = 'absolute';
+            tempContainer.style.left = '-9999px';
+            tempContainer.style.top = '0';
+            tempContainer.style.width = '1200px'; 
+            document.body.appendChild(tempContainer);
+            
+            tempContainer.innerHTML = await this.getReportHTML();
+
+            if (format === 'html') {
+                const htmlContent = `<!DOCTYPE html><html lang="${this.state.lang}" dir="${this.state.lang==='ar'?'rtl':'ltr'}"><head><meta charset="UTF-8"><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><title>RIQAS Report</title></head><body>${tempContainer.innerHTML}</body></html>`;
+                const blob = new Blob([htmlContent], {type: 'text/html'});
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `RIQAS_Report_${new Date().toISOString().slice(0,10)}.html`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+            } else { // PDF Generation
+                try {
+                    const reportElement = tempContainer.children[0];
+                    const canvas = await html2canvas(reportElement, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: reportElement.scrollWidth, windowHeight: reportElement.scrollHeight });
+                    const imgData = canvas.toDataURL('image/png');
+                     if (!imgData || imgData === 'data:,') {
+                        throw new Error('Canvas returned empty image data.');
+                    }
+                    
+                    const pdf = new jspdf({ orientation: 'p', unit: 'mm', format: 'a4' });
+                    const pageWidth = pdf.internal.pageSize.getWidth();
+                    const pageHeight = pdf.internal.pageSize.getHeight();
+                    const imgWidth = canvas.width;
+                    const imgHeight = canvas.height;
+                    const ratio = imgWidth / pageWidth;
+                    const canvasHeightInPDF = imgHeight / ratio;
+                    let heightLeft = canvasHeightInPDF;
+                    let position = 0;
+                    let pageCount = 1;
+
+                    pdf.addImage(imgData, 'PNG', 0, position, pageWidth, canvasHeightInPDF);
+                    heightLeft -= pageHeight;
+
+                    while (heightLeft > 0) {
+                        position -= pageHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'PNG', 0, position, pageWidth, canvasHeightInPDF);
+                        heightLeft -= pageHeight;
+                        pageCount++;
+                    }
+                    
+                    for (let i = 1; i <= pageCount; i++) {
+                        pdf.setPage(i);
+                        pdf.setFontSize(9);
+                        pdf.setTextColor(150);
+                        const text = `${i} / ${pageCount}`;
+                        pdf.text(text, pageWidth / 2, pageHeight - 10, { align: 'center' });
+                    }
+
+                    pdf.save(`RIQAS_Report_${new Date().toISOString().slice(0,10)}.pdf`);
+
+                } catch (error) {
+                    console.error("PDF generation failed:", error);
+                    alert('Failed to generate PDF. Check the console for details.');
+                }
+            }
+             document.body.removeChild(tempContainer);
+        },
+        
+        // --- END: REPORT GENERATION REFACTOR ---
+
+        toggleTheme() {
+            this.state.theme = this.state.theme === 'light' ? 'dark' : 'light';
+            this.dom.html.classList.toggle('dark');
+            const icon = this.dom.themeToggleBtn.querySelector('i');
+            icon.className = this.state.theme === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+            this.renderCharts();
+        },
+
+        toggleLanguage() {
+            this.state.lang = this.state.lang === 'ar' ? 'en' : 'ar';
+            this.render();
+        },
+
+        translateUI() {
+            this.dom.html.lang = this.state.lang;
+            this.dom.langToggleBtn.textContent = this.state.lang === 'ar' ? 'EN' : 'AR';
+            
+            document.querySelectorAll('.icon-margin').forEach(el => {
+                el.classList.remove('ml-3', 'mr-3');
+                if(this.state.lang === 'ar') { el.classList.add('ml-3'); } 
+                else { el.classList.add('mr-3'); }
+            });
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                el.textContent = this.i18n(key);
+            });
+        },
+
+        i18n(key) {
+            return translations[this.state.lang]?.[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        },
+    };
+
+    document.addEventListener('DOMContentLoaded', () => App.init());
+    </script>
+</body>
+</html>
+
